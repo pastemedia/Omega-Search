@@ -1,0 +1,69 @@
+name: Verify and publish the 2.0 Windows installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  FILE: OmegaSearch-2.0-Setup.exe
+  SHA: c06df6999a9580a8522ac2fc1938f34b5d9e45263064326d5c8e3f5744d9c175
+  BINARY_REF: c76d161fe523825ea30c386fd548425541d093e5
+  SOURCE_REF: 4ee6ff3e1d4f31628bbc7489cb773914494b5f2e
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify SHA-256, install and check app and service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $url="https://raw.githubusercontent.com/pastemedia/Omega-Search/$env:BINARY_REF/$env:FILE"
+          curl.exe -fsSL --retry 3 -o $env:FILE $url
+          if ((Get-FileHash $env:FILE).Hash -ne $env:SHA) {throw "Wrong installer digest"}
+          $signature=Get-AuthenticodeSignature $env:FILE
+          if ($signature.SignerCertificate.GetCertHashString('SHA256') -ne '66BC999F950289C787B6D17BB9DE151C39AD4E7FE75649F346D95D58EC0C70F8') {throw "Unexpected signing certificate"}
+          $setup=Start-Process ".\$env:FILE" -ArgumentList '/S' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) {throw "Installation failed"}
+          $svc=Get-Service OmegaSearch
+          $svc.WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
+          $root="$env:ProgramFiles\OMEGA SEARCH"
+          $app=Start-Process "$root\OmegaSearch.exe" -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited -or !$app.MainWindowHandle -or !$app.Responding) {throw "Installed application unavailable"}
+          Write-Host "Window $($app.MainWindowTitle), working set $($app.WorkingSet64) bytes"
+          $app.Kill()
+          $app.WaitForExit()
+          $remove=Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+          if ($remove.ExitCode -ne 0) {throw "Uninstall failed"}
+  publish:
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          curl -fsSL --retry 3 -o "$FILE" "https://raw.githubusercontent.com/pastemedia/Omega-Search/$BINARY_REF/$FILE"
+          echo "$SHA  $FILE" > "$FILE.sha256"
+          sha256sum -c "$FILE.sha256"
+          cat > notes.md <<NOTES
+          Download **$FILE** below for Windows 10 (2004+) or Windows 11 x64. Exit the previous version from the tray before running setup as administrator.
+
+          - Fast filename search with optional one-character fuzzy matching and exact matches first.
+          - Adjustable thumbnail grid, disk caching, embedded previews for compatible CDR, PSD, PSB, INDD, EPS and PDF-based AI files. Preview availability depends on the document and installed codecs.
+          - Optional local OCR, duplicate comparison, multi-select and batch copy, history, favourites and optional GitHub updates.
+
+          **Signing:** Self-signed Authenticode. Windows may warn about an unknown publisher. Never import the certificate as a trusted root.
+
+          **SHA-256**: $SHA
+
+          [User guide](https://github.com/pastemedia/Omega-Search/blob/$SOURCE_REF/Guide.txt)
+          NOTES
+          gh release create v2.0.0 "$FILE" "$FILE.sha256" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_REF" --title "OMEGA SEARCH 2.0.0 for Windows x64" --notes-file notes.md
