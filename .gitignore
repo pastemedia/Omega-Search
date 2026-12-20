@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+omega-package/
+shared/
+remove.nsh
+*.user
+*.db
+*.db-wal
+*.db-shm
