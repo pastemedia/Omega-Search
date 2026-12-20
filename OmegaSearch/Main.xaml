@@ -35,7 +35,9 @@
   <DockPanel>
    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="3,0,0,8"><Image Source="brand.png" Width="33" Height="33"/><TextBlock FontSize="15" FontWeight="Bold" Text="OMEGA SEARCH" Margin="9,0,0,0" VerticalAlignment="Center"/></StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-    <Button Name="Saved" Content="Saved searches"/><Button Name="Theme" Content="Dark mode"/>
+    <Button Name="History" Content="Recent searches"/>
+    <Button Name="Saved" Content="Favourites"/>
+    <Button Name="ToolsMenu" Content="Settings &amp; updates"/><Button Name="Theme" Content="Dark mode"/>
    </StackPanel>
    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
     <TextBlock Style="{StaticResource Caption}" Text="Library"/>
@@ -50,11 +52,12 @@
   <Border DockPanel.Dock="Top" Padding="19,16,19,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
    <StackPanel>
     <DockPanel>
-     <Button DockPanel.Dock="Right" Name="Save" Content="Save search" ToolTip="Save query and filters"/>
+     <Button DockPanel.Dock="Right" Name="Save" Content="☆   Favourite" ToolTip="Save query and filters"/>
      <Border CornerRadius="12" Padding="12,2,4,2" Background="{DynamicResource Paper}" Margin="0,0,10,0">
       <DockPanel>
        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="18" Opacity=".65" VerticalAlignment="Center"/>
        <Button DockPanel.Dock="Right" Name="Clear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12" ToolTip="Clear search" AutomationProperties.Name="Clear search"/>
+       <CheckBox DockPanel.Dock="Right" Name="Fuzzy" Content="Fuzzy" ToolTip="Allow one typo in 3–63 characters"/>
        <CheckBox DockPanel.Dock="Right" Name="Inside" Content="Document text"/>
        <Grid><TextBlock Name="Hint" Margin="12,0" FontSize="17" VerticalAlignment="Center" Opacity=".55" Text="Search by filename…"/><TextBox Name="Query" AutomationProperties.Name="Search" FontSize="17" Background="Transparent" BorderThickness="0"/></Grid>
       </DockPanel>
@@ -68,6 +71,17 @@
       <Button Name="Inspector" FontFamily="Segoe MDL2 Assets" Content="&#xE8A1;" ToolTip="Toggle preview (Space)" AutomationProperties.Name="Preview"/>
      </StackPanel>
      <TextBlock Name="Count" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Opening library…"/>
+    </DockPanel>
+    <DockPanel Margin="0,5,0,0">
+     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Name="ZoomPanel" Visibility="Collapsed">
+      <TextBlock Text="Thumbnail size" VerticalAlignment="Center" FontSize="12"/>
+      <Slider Name="Zoom" Minimum="0" Maximum="2" Value="1" IsSnapToTickEnabled="True" TickFrequency="1" Width="105" VerticalAlignment="Center" Margin="8,0"/>
+     </StackPanel>
+     <StackPanel Orientation="Horizontal">
+      <Button Name="Dupe" Content="Find duplicates" ToolTip="Compare the current results by size and SHA-256"/>
+      <Button Name="Batch" Content="Selection" ToolTip="Ctrl or Shift to select files"/>
+      <TextBlock Name="SelectedCount" Margin="8,0" VerticalAlignment="Center" FontSize="12"/>
+     </StackPanel>
     </DockPanel>
     <WrapPanel Name="Advanced" Visibility="Collapsed" Margin="0,8,0,0">
      <TextBlock Text="Extensions" VerticalAlignment="Center"/><TextBox Name="Ext" Width="123" ToolTip="jpg, png, pdf"/>
@@ -97,7 +111,7 @@
    </DockPanel>
   </Border>
   <Grid>
-   <DataGrid Name="Results" Background="{DynamicResource Panel}" RowBackground="{DynamicResource Panel}" AlternatingRowBackground="{DynamicResource Paper}" Foreground="{DynamicResource Ink}" BorderThickness="0" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="40" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+   <DataGrid Name="Results" Background="{DynamicResource Panel}" RowBackground="{DynamicResource Panel}" AlternatingRowBackground="{DynamicResource Paper}" Foreground="{DynamicResource Ink}" BorderThickness="0" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="40" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
     <DataGrid.Columns>
      <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="2*" MinWidth="154">
       <DataGridTemplateColumn.CellTemplate><DataTemplate><DockPanel ToolTip="{Binding Path}"><local:Artwork Width="22" Height="26" Margin="0,0,8,0"/><TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
@@ -108,7 +122,7 @@
      <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" MinWidth="112"/>
     </DataGrid.Columns>
    </DataGrid>
-   <ListBox Name="Tiles" Visibility="Collapsed" BorderThickness="0" Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.5">
+   <ListBox SelectionMode="Extended" Name="Tiles" Visibility="Collapsed" BorderThickness="0" Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.5">
     <ListBox.ItemsPanel><ItemsPanelTemplate><v:VirtualizingWrapPanel ItemSize="150,164" Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
@@ -117,8 +131,8 @@
       <Trigger Property="IsSelected" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
      </ControlTemplate></Setter.Value></Setter>
     </Style></ListBox.ItemContainerStyle>
-    <ListBox.ItemTemplate><DataTemplate><StackPanel Width="130" ToolTip="{Binding Path}">
-     <local:Artwork Pixels="208" Width="118" Height="88" Margin="0,4,0,8"/>
+    <ListBox.ItemTemplate><DataTemplate><StackPanel Width="{DynamicResource TileWidth}" ToolTip="{Binding Path}">
+     <local:Artwork Pixels="208" Width="{DynamicResource PhotoWidth}" Height="{DynamicResource PhotoHeight}" Margin="0,4,0,8"/>
      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
      <TextBlock Text="{Binding DisplaySize}" FontSize="12" Opacity=".75" TextAlignment="Center"/>
     </StackPanel></DataTemplate></ListBox.ItemTemplate>

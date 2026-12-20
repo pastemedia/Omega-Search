@@ -18,6 +18,7 @@ public sealed class Artwork : Image
     static readonly SemaphoreSlim workers = new(3);
     static readonly Dictionary<string, ImageSource> cache = new();
     static readonly Queue<string> keys = new();
+    public static void Clear(){cache.Clear();keys.Clear();}
     CancellationTokenSource? request;
 
     public Artwork()
@@ -41,6 +42,7 @@ public sealed class Artwork : Image
         string key = "icon:" + label;
         if (cache.TryGetValue(key, out var found)) return found;
         var color = label switch {
+            "AI" or "EPS" => "#D46700", "CDR" => "#379030", "PSD" or "PSB" => "#1260B9", "INDD" => "#C20063",
             "PDF" => "#E34943", "XLS" or "XLSX" or "CSV" => "#15965D",
             "MP3" or "WAV" or "M4A" or "FLAC" => "#E83777",
             "MP4" or "MOV" or "AVI" or "MKV" => "#805BDC",
@@ -67,17 +69,17 @@ public sealed class Artwork : Image
         if(!IsVisible || !IsLoaded || DataContext is not global::Entry file) return;
         var ext=file.Extension.ToUpperInvariant();
         Source=Icon(ext);
-        if(Pixels<48 || !(" JPG JPEG PNG GIF BMP WEBP HEIC TIFF TIF MP4 AVI WMV MOV MKV M4V WEBM PDF ".Contains(" "+ext+" ")))return;
+        if(Pixels<48 || !Design.Supports(ext) && !(" JPG JPEG PNG GIF BMP WEBP HEIC TIFF TIF MP4 AVI WMV MOV MKV M4V WEBM PDF ".Contains(" "+ext+" ")))return;
         var key=$"{Pixels}|{file.Ticks}|{file.Size}|{file.Path}";
         if(cache.TryGetValue(key,out var hit)){Source=hit;return;}
         request=new();
         var token=request.Token;
         int pixels=Pixels;
         try {
-            await Task.Delay(100,token);
+            await Task.Delay(45,token);
             await workers.WaitAsync(token);
             try {
-                var bitmap=await Task.Run(()=>Read(file,pixels,token),token);
+                var bitmap=await Task.Run(()=>Cached(file,key,pixels,token),token);
                 if(bitmap!=null && !token.IsCancellationRequested){
                     Source=bitmap;
                     if(pixels<=224)Store(key,bitmap);
@@ -86,14 +88,62 @@ public sealed class Artwork : Image
         } catch(Exception) { /* Keep the file icon for unavailable files and codecs. */ }
     }
 
+    static readonly string folder=Path.Combine(Catalog.Home,"thumbnails-v2");
+    static int writes;
+    static async Task<BitmapSource?> Cached(global::Entry file,string key,int pixels,CancellationToken token){
+        if(pixels>224)return await Read(file,pixels,token);
+        var path=Path.Combine(folder,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)))+".png");
+        if(!File.Exists(file.Path))return null;
+        try{
+            if(File.Exists(path)){
+                using var src=File.OpenRead(path);
+                return Decode(src,pixels);
+            }
+        }catch{}
+        var image=await Read(file,pixels,token);
+        if(image==null)return null;
+        try{
+            Directory.CreateDirectory(folder);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
+            using(var dst=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None))encoder.Save(dst);
+            if(Interlocked.Increment(ref writes)%128==1){
+                long used=0;
+                foreach(var old in new DirectoryInfo(folder).EnumerateFiles("*.png").OrderByDescending(f=>f.LastWriteTimeUtc))
+                    if((used+=old.Length)>256L*1024*1024)old.Delete();
+            }
+        }catch{}
+        return image;
+    }
+    static BitmapSource Decode(Stream buffer,int pixels){
+        buffer.Position=0;
+        var meta=BitmapFrame.Create(buffer,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
+        int width=meta.PixelWidth,height=meta.PixelHeight;
+        if((long)width*height>80000000)throw new InvalidDataException();
+        buffer.Position=0;
+        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;
+        if(width>height&&width>pixels)image.DecodePixelWidth=pixels;
+        else if(height>pixels)image.DecodePixelHeight=pixels;
+        image.StreamSource=buffer;image.EndInit();image.Freeze();return image;
+    }
+
     static async Task<BitmapSource?> Read(global::Entry entry,int pixels,CancellationToken token)
     {
         var attrs=File.GetAttributes(entry.Path);
         if((attrs&(FileAttributes.Offline|FileAttributes.ReparsePoint))!=0)return null;
+        bool ai=entry.Extension.Equals("ai",StringComparison.OrdinalIgnoreCase)&&Design.IsPdf(entry.Path);
+        if(Design.Supports(entry.Extension)&&!ai){
+            try{
+                if(Design.Extract(entry.Path) is byte[] embedded){
+                    using var bytes=new MemoryStream(embedded);
+                    return Decode(bytes,pixels);
+                }
+            }catch{}
+        }
+        token.ThrowIfCancellationRequested();
         var file=await StorageFile.GetFileFromPathAsync(entry.Path).AsTask(token);
         using var buffer=new MemoryStream();
-        if(entry.Extension.Equals("pdf",StringComparison.OrdinalIgnoreCase)){
-            if(entry.Size>67108864)return null;
+        if(ai||entry.Extension.Equals("pdf",StringComparison.OrdinalIgnoreCase)){
+            if(entry.Size>268435456)return null;
             var pdf=await PdfDocument.LoadFromFileAsync(file).AsTask(token);
             using var page=pdf.GetPage(0);
             using var output=new InMemoryRandomAccessStream();
@@ -108,9 +158,6 @@ public sealed class Artwork : Image
             await thumb.AsStreamForRead().CopyToAsync(buffer,token);
         }
         token.ThrowIfCancellationRequested();
-        buffer.Position=0;
-        var image=new BitmapImage();
-        image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=buffer;image.EndInit();
-        image.Freeze();return image;
+        return Decode(buffer,pixels);
     }
 }

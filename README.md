@@ -1,11 +1,17 @@
-# OMEGA SEARCH
+# OMEGA SEARCH 2.0
+
+[Download the Windows x64 installer](https://github.com/pastemedia/Omega-Search/releases/tag/v2.0.0) · [User guide](Guide.txt)
+
+Fast filename and document search across local and USB drives. Only Desktop and Downloads are included on C:. Use **Ctrl+Alt+F** to bring back search, **Ctrl+2** for adjustable design thumbnails and **Fuzzy** for one typo. Other features include optional offline Windows OCR, duplicate comparison, batch copying, favourites, history and opt-in GitHub updates.
+
+The published installer is self-signed. Windows may show a warning. Check the SHA-256 on the release page. Locally built copies are unsigned unless both OMEGA_SIGN_CERT and OMEGA_SIGN_KEY are set to PEM file paths outside the repository and osslsigncode is available.
 
 See Guide.txt for installation, search syntax, indexing scope and privacy.
 
 ## Build
 Use .NET 10 SDK, Python 3 and NSIS 3 with dotnet and makensis on PATH.
 From a clean source directory run `python build.py`. The installer is
-written to shared/OmegaSearch-1.1-Setup.exe. The application is self-contained,
+written to shared/OmegaSearch-2.0-Setup.exe. The application is self-contained,
 targets win-x64 and requires Windows 10 version 2004 or newer.
 For just the binaries use `dotnet publish OmegaSearch -c Release -o omega-package`.
 

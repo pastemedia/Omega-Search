@@ -2,7 +2,7 @@ Unicode true
 !include MUI2.nsh
 !include x64.nsh
 Name "OMEGA SEARCH"
-OutFile "shared\OmegaSearch-1.1-Setup.exe"
+OutFile "shared\OmegaSearch-2.0-Setup.exe"
 InstallDir "$PROGRAMFILES64\OMEGA SEARCH"
 RequestExecutionLevel admin
 SetCompressor /SOLID zlib
@@ -36,7 +36,7 @@ Section "OMEGA SEARCH and volume service"
   File "Guide.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\OMEGA SEARCH" "DisplayName" "OMEGA SEARCH"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\OMEGA SEARCH" "DisplayVersion" "1.1.0"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\OMEGA SEARCH" "DisplayVersion" "2.0.0"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\OMEGA SEARCH" "DisplayIcon" "$INSTDIR\OmegaSearch.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\OMEGA SEARCH" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   CreateShortcut "$SMPROGRAMS\OMEGA SEARCH.lnk" "$INSTDIR\OmegaSearch.exe"

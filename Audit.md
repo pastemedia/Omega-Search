@@ -1,3 +1,9 @@
+# Version 2.0 changes
+
+The index now uses per-entry scan generations instead of a second set of file paths. Search stores the filename offset, supports optional bit-parallel one-edit matching and partitions exact and approximate hits. Design preview extraction is bounded and uses embedded previews or installed providers. Tests include synthetic container structures, not a native design application compatibility suite. See Guide.txt for cache, OCR and update limits.
+
+---
+
 # OMEGA SEARCH 1.1 review
 
 ## Changes

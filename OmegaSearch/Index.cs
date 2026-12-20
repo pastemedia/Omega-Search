@@ -1,8 +1,14 @@
 using Microsoft.Data.Sqlite;
 using System.Collections.Concurrent;
 
-record Entry(string Path,string Root,long Size,long Ticks){
-    public string Name=>System.IO.Path.GetFileName(Path);
+sealed class Entry(string path,string root,long size,long ticks){
+    public string Path {get;}=path;
+    public string Root {get;}=root;
+    public long Size {get;}=size;
+    public long Ticks {get;}=ticks;
+    internal int Generation;
+    internal readonly int NameOffset=path.Length-System.IO.Path.GetFileName(path.AsSpan()).Length;
+    public string Name=>Path[NameOffset..];
     public string Extension=>System.IO.Path.GetExtension(Path).TrimStart('.');
     public DateTime Modified=>new DateTime(Ticks,DateTimeKind.Utc).ToLocalTime();
     public string DisplaySize=>Size>=1048576?$"{Size/1048576d:N1} MB":$"{Math.Ceiling(Size/1024d):N0} KB";
@@ -71,26 +77,31 @@ static class Catalog {
         Exec("DELETE FROM files WHERE path=$0",path);
     }
     static SqliteCommand? insert;
+    static int generation;
+    public static volatile bool Recognize=File.Exists(Path.Combine(Home,"ocr"));
+    public static volatile bool QueueOcr;
+    static int State(string path,long size)=>Recognize&&size is >0 and <=67108864&&Ocr.Candidate(path)?2:1;
     static void Add(FileInfo f,string root){
         if(!Safe(f.Attributes)||((f.Attributes&FileAttributes.ReparsePoint)!=0&&f.LinkTarget!=null)||Owner(f.FullName)!=root)return;
-        var e=new Entry(f.FullName,root,f.Length,f.LastWriteTimeUtc.Ticks);
-        if(files.TryGetValue(e.Path,out var old)){
-            if(e==old)return;
+        long size=f.Length,ticks=f.LastWriteTimeUtc.Ticks;
+        if(files.TryGetValue(f.FullName,out var old)){
+            if(old.Path==f.FullName&&old.Root==root&&old.Size==size&&old.Ticks==ticks){old.Generation=generation;return;}
             Remove(old.Path);
         }
+        var e=new Entry(f.FullName,root,size,ticks){Generation=generation};
         if(insert==null){
             insert=Cmd("INSERT INTO files VALUES($0,$1,$2,$3,$4)","","",0L,0L,0);
             insert.Prepare();
         }
         var args=insert.Parameters;
         args[0].Value=e.Path;args[1].Value=root;args[2].Value=e.Size;
-        args[3].Value=e.Ticks;args[4].Value=Documents.Eligible(e)?0:1;
+        args[3].Value=e.Ticks;args[4].Value=Documents.Eligible(e)?0:State(e.Path,e.Size);
         insert.ExecuteNonQuery();
         files[e.Path]=e;
     }
     static void Scan(string root){
         Status="Indexing "+root;
-        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        generation++;int scanned=0;
         var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Visit(string dir,bool recurse){
             if(!visited.Add(dir))return;
@@ -101,10 +112,10 @@ static class Catalog {
                     try{
                         if(!Safe(f.Attributes)||((f.Attributes&FileAttributes.ReparsePoint)!=0&&f.LinkTarget!=null))continue;
                         if(f is FileInfo file){
-                            Add(file,root);seen.Add(file.FullName);
-                            if(seen.Count%10000==0){
+                            Add(file,root);scanned++;
+                            if(scanned%10000==0){
                                 Exec("COMMIT; BEGIN");Status=$"Indexing {root}  ·  {files.Count:N0} files";
-                                if(seen.Count%100000==0||seen.Count==10000)Items=files.Values.ToArray();
+                                if(scanned%100000==0||scanned==10000)Items=files.Values.ToArray();
                             }
                         }else if(recurse)Visit(f.FullName,true);
                     }catch(IOException){}catch(UnauthorizedAccessException){}
@@ -118,7 +129,7 @@ static class Catalog {
             catch(Exception ex) when(ex is IOException or TimeoutException or UnauthorizedAccessException){visited.Clear();}
         }
         Visit(root,!fast);
-        foreach(var e in files.Values.Where(e=>e.Root==root&&!seen.Contains(e.Path)).ToArray())Remove(e.Path);
+        foreach(var e in files.Values.Where(e=>e.Root==root&&e.Generation!=generation).ToArray())Remove(e.Path);
         Exec("COMMIT");Items=files.Values.ToArray();
     }
     static void Refresh(bool all){
@@ -200,9 +211,42 @@ static class Catalog {
                 journal=DateTime.Now.AddMinutes(2);
             }
             if(Pause){Status="Document indexing paused";Thread.Sleep(700);continue;}
+            if(QueueOcr){
+                QueueOcr=false;
+                if(Recognize)Exec(@"UPDATE files SET done=2 WHERE done=1 AND size BETWEEN 1 AND 67108864 AND
+                (path LIKE '%.jpg' OR path LIKE '%.jpeg' OR path LIKE '%.png' OR path LIKE '%.tif' OR path LIKE '%.tiff' OR path LIKE '%.bmp' OR path LIKE '%.pdf')
+                AND NOT EXISTS (SELECT 1 FROM docs WHERE docs.rowid=files.rowid)");
+            }
             var batch=new List<(long,string)>();
             using(var c=Cmd("SELECT rowid,path FROM files WHERE done=0 LIMIT 16"))
             using(var r=c.ExecuteReader())while(r.Read())batch.Add((r.GetInt64(0),r.GetString(1)));
+            if(batch.Count==0&&Recognize){
+                using(var c=Cmd("SELECT rowid,path FROM files WHERE done=2 LIMIT 1"))
+                using(var r=c.ExecuteReader())if(r.Read())batch.Add((r.GetInt64(0),r.GetString(1)));
+                if(batch.Count>0){
+                    var (id,source)=batch[0];
+                    Status="Recognizing text · "+Path.GetFileName(source);
+                    string body="";
+                    try{
+                        if(Owner(source)!=null&&Safe(File.GetAttributes(source))&&new FileInfo(source).Length<=67108864){
+                            using var cancel=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                            var read=Task.Run(()=>Ocr.Read(source,cancel.Token));
+                            while(!read.IsCompleted){
+                                if(Pause||!Recognize||Rebuild)cancel.Cancel();
+                                if(DateTime.Now>=next){Updates();next=DateTime.Now.AddSeconds(4);}
+                                Thread.Sleep(150);
+                            }
+                            body=read.GetAwaiter().GetResult();
+                        }
+                    }catch{}
+                    if(Pause||!Recognize||Rebuild)continue;
+                    using var check=Cmd("SELECT path FROM files WHERE rowid=$0 AND done=2",id);
+                    if((string?)check.ExecuteScalar()!=source)continue;
+                    Exec("BEGIN");
+                    if(!string.IsNullOrWhiteSpace(body))Exec("INSERT INTO docs(rowid,body) VALUES($0,$1)",id,body);
+                    Exec("UPDATE files SET done=3 WHERE rowid=$0",id);Exec("COMMIT");continue;
+                }
+            }
             if(batch.Count==0){Status="Ready";Thread.Sleep(700);continue;}
             if(DateTime.Now>=progress){
                 progress=DateTime.Now.AddSeconds(2);
@@ -218,7 +262,10 @@ static class Catalog {
             }
             Exec("BEGIN");
             foreach(var (key,body) in extracted){
-                if(body.Length>0)Exec("INSERT INTO docs(rowid,body) VALUES($0,$1)",key,body);
+                if(!string.IsNullOrWhiteSpace(body))Exec("INSERT INTO docs(rowid,body) VALUES($0,$1)",key,body);
+                else if(Recognize&&Ocr.Candidate(batch.First(row=>row.Item1==key).Item2)){
+                    Exec("UPDATE files SET done=2 WHERE rowid=$0",key);continue;
+                }
                 Exec("UPDATE files SET done=1 WHERE rowid=$0",key);
             }
             Exec("COMMIT");

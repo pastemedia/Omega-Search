@@ -55,5 +55,52 @@ try {
 cmd.CommandText="SELECT count(*) FROM files WHERE done=0";
 if((long)cmd.ExecuteScalar()! !=args.Length)throw new Exception("prepared insert");
 Console.WriteLine("Drive boundaries and index inserts passed");
+var examples=new[]{"invocie","invoie","invooice","invoxce","INVOICE","orange"};
+var records=examples.Select(n=>new Entry(n+".pdf","D",0,0)).ToArray();
+var fuzzy=Search.Match(records,f with {Query="invoice",Fuzzy=true},null,default);
+if(fuzzy.Count!=5||fuzzy[0].Name!="INVOICE.pdf")throw new Exception("typo ranking "+string.Join(",",fuzzy.Select(x=>x.Name)));
+var benchmark=Stopwatch.StartNew();
+var near=Search.Match(data,f with{Query="fiel12345",Fuzzy=true},null,default);
+Console.WriteLine($"Fuzzy returned {near.Count} in {benchmark.ElapsedMilliseconds} ms");
+if(!near.Any(x=>x.Name=="file12345.jpg"))throw new Exception("transposition");
+var sample=Directory.CreateTempSubdirectory();
+try{
+    string location=sample.FullName;
+    var same=new List<Entry>();
+    foreach(string name in new[]{"A","B","C"}){
+        string path=Path.Combine(location,name);
+        File.WriteAllText(path,name=="C"?"beta":"book");
+        same.Add(new Entry(path,location,4,0));
+    }
+    var copies=await Duplicates.Find(same,default);
+    if(copies.Count!=2||copies.Contains(same.Last()))throw new Exception("duplicate grouping");
+    byte[] image=File.ReadAllBytes("../OmegaSearch/brand.png");
+    string cdr=Path.Combine(location,"art.cdr");
+    using(var zip=System.IO.Compression.ZipFile.Open(cdr,System.IO.Compression.ZipArchiveMode.Create)){
+        using var entry=zip.CreateEntry("metadata/thumbnails/thumbnail.png").Open();
+        entry.Write(image);
+    }
+    string ind=Path.Combine(location,"art.indd");
+    File.WriteAllText(ind,"<xmpGImg:image>"+Convert.ToBase64String(image)+"</xmpGImg:image>");
+    string eps=Path.Combine(location,"art.eps");
+    byte[] header=new byte[32];BitConverter.GetBytes(0xC6D3D0C5u).CopyTo(header,0);
+    BitConverter.GetBytes(32).CopyTo(header,20);BitConverter.GetBytes(image.Length).CopyTo(header,24);
+    File.WriteAllBytes(eps,[..header,..image]);
+    string psd=Path.Combine(location,"art.psd");
+    byte[] ps=new byte[74];
+    "8BPS"u8.CopyTo(ps);"8BIM"u8.CopyTo(ps.AsSpan(34));ps[38]=4;ps[39]=12;
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ps.AsSpan(30),40+image.Length);
+    System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ps.AsSpan(42),28+image.Length);
+    ps[49]=1;
+    File.WriteAllBytes(psd,[..ps,..image]);
+    foreach(string path in new[]{cdr,ind,eps,psd})
+        {var unpacked=Design.Extract(path);if(unpacked?.SequenceEqual(image)!=true)throw new Exception(path+" size "+unpacked?.Length+" expected "+image.Length+" header "+Convert.ToHexString(File.ReadAllBytes(path).AsSpan(0,64)));}
+    if(!Design.IsPdf("fixtures/sample.pdf"))throw new Exception("PDF recognition");
+    Console.WriteLine("Duplicate hashing, embedded preview structures and PDF signature passed");
+}finally{sample.Delete(true);}
 foreach (string path in args){if(!Documents.Read(path).Contains("sample invoice 23456"))throw new Exception(path);Console.WriteLine("Passed "+path);}
 static class VolumeService{public static string Volume(string p)=>"";public static bool Allowed(string p)=>false;public static long Query(string p,Action<string>? v=null)=>0;}
+static class Ocr {
+ public static bool Candidate(string path)=>false;
+ public static Task<string> Read(string path,CancellationToken token)=>throw new PlatformNotSupportedException();
+}

@@ -1,7 +1,7 @@
 OMEGA SEARCH  |  Windows 10 (2004+) and Windows 11 x64
 ===================================================
 
-Install OmegaSearch-1.1-Setup.exe as administrator. Open OMEGA SEARCH from Start
+Install OmegaSearch-2.0-Setup.exe as administrator. Open OMEGA SEARCH from Start
 as your normal Windows user. If upgrading, exit the old tray app first.
 Select the optional startup component to run in the tray at sign-in.
 
@@ -50,13 +50,48 @@ app and delete %LOCALAPPDATA%\OmegaSearch in each affected user profile.
 For a fresh index only, exit and remove files.db, files.db-shm and
 files.db-wal from that folder, then reopen OMEGA SEARCH.
 
-VERSION 1.1  |  FIND AND PREVIEW
+VERSION 2.0  |  FIND AND PREVIEW
 Ctrl+F focuses search. Use Ctrl+1 for the list and Ctrl+2 for thumbnails.
 Choose multiple file types or locations in the sidebar. Filters reveals
 extensions, size and date. In the results, Space toggles the preview,
 Enter opens a file and Escape clears the query. You can also use the
 toolbar buttons. Double-click a tile to open it.
-Image and video thumbnails depend on Windows codecs. PDFs up to 64 MiB
+Image and video thumbnails depend on Windows codecs. PDF previews up to 256 MiB
 use the first page. Links, offline placeholders and unavailable previews
 show a file type icon. Thumbnails use a bounded memory cache. Windows
 may separately cache thumbnails. Exit via the tray before upgrading.
+
+OMEGA SEARCH 2.0
+Use Fuzzy to allow one missing, extra, replaced or transposed character
+in a filename search of 3 to 63 characters. Exact matches appear first
+in the default ordering. Other query lengths use exact substring search.
+
+Press Ctrl+2 and adjust Thumbnail size. CDR ZIP previews, Photoshop
+JPEG resources, binary EPS TIFF previews and InDesign XMP images are
+read when embedded. PDF-compatible AI and PDF use the first page.
+Other formats depend on Windows thumbnail providers. Missing previews
+fall back to a type icon. Save with embedded previews in your design
+application. Thumbnails are stored locally under thumbnails-v2 with
+periodic trimming to 256 MiB. Clear them from Settings & updates.
+
+Enable local OCR in Settings & updates and tick Document text. Install
+the appropriate Windows OCR language pack first. JPEG, PNG, BMP, TIFF
+and PDFs without extracted text are processed in the background after
+text documents. Limits are 64 MiB and the first 50 PDF pages. Turning
+OCR off stops future recognition. Rebuild the index as described above
+to remove recognized text. Indexed text and thumbnails are unencrypted.
+
+Choose Find duplicates to group files in the current results by size and
+SHA-256. Identical files are adjacent before sorting. No automatic deletion.
+Press Ctrl or Shift while selecting files. Selection copies paths, puts
+files on the clipboard or copies files into a folder without overwriting.
+Recent searches saves the latest 25 queries after a short pause. Its menu
+can clear or pause history. Favourite saves a filter. Right-click Favourites
+to remove one.
+
+GitHub updates are optional. Enable automatic updates for startup and daily
+checks or check manually. The app downloads a newer GitHub release installer
+and verifies its SHA-256 against GitHub metadata before asking to install.
+No search history or file data is sent. The 2.0 release uses a self-signed
+certificate. Windows does not automatically trust it. Verify the published
+checksum before installing. Do not import the certificate as a trusted root.

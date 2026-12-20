@@ -62,16 +62,16 @@ partial class Finder:Window {
         Clear.Click+=(_,_)=>{Query.Clear();Query.Focus();};
         Open.Click+=(_,_)=>ActionFor(0);Reveal.Click+=(_,_)=>ActionFor(1);Copy.Click+=(_,_)=>ActionFor(2);
         Results.MouseDoubleClick+=(_,e)=>{if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Results,obj) is DataGridRow)ActionFor(0);};
-        Results.PreviewMouseRightButtonDown+=(_,e)=>{if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Results,obj) is DataGridRow row)row.IsSelected=true;};
+        Results.PreviewMouseRightButtonDown+=(_,e)=>{if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Results,obj) is DataGridRow row&&!row.IsSelected)row.IsSelected=true;};
         Results.ContextMenu=new ContextMenu();
         foreach(var (label,i) in new[]{"Open file","Open containing folder","Copy path"}.Select((v,i)=>(v,i))){
             var item=new MenuItem{Header=label};item.Click+=(_,_)=>ActionFor(i);Results.ContextMenu.Items.Add(item);
         }
-        Results.SelectionChanged+=(_,_)=>ShowPreview();SetupViews();
-        Save.Click+=(_,_)=>{saved.Insert(0,Current());if(saved.Count>30)saved.RemoveAt(30);File.WriteAllText(savedFile,JsonSerializer.Serialize(saved));Saved.Content=$"Saved searches ({saved.Count})";};
+        Results.SelectionChanged+=(_,_)=>ShowPreview();SetupViews();SetupExtras();
+        Save.Click+=(_,_)=>{saved.Insert(0,Current());if(saved.Count>30)saved.RemoveAt(30);File.WriteAllText(savedFile,JsonSerializer.Serialize(saved));Saved.Content=$"Favourites ({saved.Count})";};
         Saved.Click+=(_,_)=>{
             var menu=new ContextMenu{PlacementTarget=Saved};
-            if(saved.Count==0)menu.Items.Add("No saved searches");
+            if(saved.Count==0)menu.Items.Add("No favourites");
             foreach(var f in saved){
                 var item=new MenuItem{Header=$"{f.Query}  ·  {string.Join(", ",f.Types)} {f.Extensions}  {f.Folder}  {string.Join(" ",f.Roots)}"};
                 item.Click+=(_,_)=>Apply(f);menu.Items.Add(item);
@@ -103,14 +103,14 @@ partial class Finder:Window {
     }
     IEnumerable<CheckBox> Boxes(Panel panel)=>panel.Children.OfType<CheckBox>().Where(b=>b!=all);
     string[] Checked(Panel panel)=>Boxes(panel).Where(b=>b.IsChecked==true).Select(b=>(string)(b.Tag??b.Content)).ToArray();
-    Filter Current()=>new(Query.Text,Checked(Types),Checked(Places),Ext.Text,MinSize.Text,MaxSize.Text,Since.SelectedDate,folder,Inside.IsChecked==true);
+    Filter Current()=>new(Query.Text,Checked(Types),Checked(Places),Ext.Text,MinSize.Text,MaxSize.Text,Since.SelectedDate,folder,Inside.IsChecked==true,Fuzzy.IsChecked==true);
     void Apply(Filter f){
         updating=true;
         foreach(var b in Boxes(Places))b.IsChecked=f.Roots.Contains((string)b.Tag);
         foreach(var b in Boxes(Types))b.IsChecked=f.Types.Contains((string)b.Content);
         all.IsChecked=f.Types.Length==0;Query.Text=f.Query;Ext.Text=f.Extensions;MinSize.Text=f.Minimum;MaxSize.Text=f.Maximum;
         Since.SelectedDate=f.Since;
-        Advanced.Visibility=f.Since!=null||f.Extensions+f.Minimum+f.Maximum!=""?Visibility.Visible:Visibility.Collapsed;folder=f.Folder;Inside.IsChecked=f.Inside;updating=false;Find();
+        Advanced.Visibility=f.Since!=null||f.Extensions+f.Minimum+f.Maximum!=""?Visibility.Visible:Visibility.Collapsed;folder=f.Folder;Inside.IsChecked=f.Inside;Fuzzy.IsChecked=f.Fuzzy;updating=false;Find();
     }
     void Tick(){
         if(wake.WaitOne(0)){BringBack();return;}
@@ -129,7 +129,7 @@ partial class Finder:Window {
         }
         var now=Catalog.Status;
         Progress.Text=$"{Catalog.Items.Length:N0} files   ·   {now}";
-        if(changed||displayed!=Catalog.Items||Inside.IsChecked==true&&status!=now)Find();
+        if(!comparing&&(changed||displayed!=Catalog.Items||Inside.IsChecked==true&&status!=now))Find();
         status=now;
     }
     Filter? lastFilter;
@@ -137,6 +137,9 @@ partial class Finder:Window {
     List<Entry>? lastResult;
     async void Find(){
         if(updating)return;
+        CancelComparison();
+        Dupe.IsEnabled=false;
+        remember.Stop();
         var f=Current();
         Folder.Content=folder==""?"Choose folder…":"Folder: "+Path.GetFileName(folder);Folder.ToolTip=folder;
         Hint.Visibility=f.Query==""?Visibility.Visible:Visibility.Hidden;
@@ -145,7 +148,7 @@ partial class Finder:Window {
         var token=pending.Token;
         var data=displayed=Catalog.Items;
         try{
-            await Task.Delay(f.Inside?160:35,token);
+            await Task.Delay(f.Inside?150:f.Fuzzy?75:22,token);
             var clock=Stopwatch.StartNew();
             var prior=lastResult;
             var narrow=lastSnapshot==data && lastFilter!=null && prior!=null && prior.Count<data.Length/3 && Search.CanNarrow(lastFilter,f);
@@ -157,6 +160,8 @@ partial class Finder:Window {
             bool keep=selected!=null && await Task.Run(()=>matches.Contains(selected),token);
             if(token.IsCancellationRequested)return;
             Results.ItemsSource=Tiles.ItemsSource=matches;
+            Dupe.IsEnabled=matches.Count>1;
+            if(f.Query.Trim().Length>0)remember.Start();
             if(keep)Results.SelectedItem=Tiles.SelectedItem=selected;
             Empty.Visibility=matches.Count==0?Visibility.Visible:Visibility.Collapsed;
             Empty.Text=f.Roots.Length==0?"Choose a location in the sidebar":data.Length==0?"Waiting for indexed files…":"No matches. Try resetting filters.";
@@ -170,7 +175,7 @@ partial class Finder:Window {
     void ActionFor(int action){
         if(Results.SelectedItem is not Entry e)return;
         try{
-            if(action==2)Clipboard.SetText(e.Path);
+            if(action==2)Clipboard.SetText(string.Join(Environment.NewLine,Selected().Select(x=>x.Path)));
             else if(action==1)Process.Start("explorer.exe","/select,\""+e.Path+"\"");
             else Process.Start(new ProcessStartInfo(e.Path){UseShellExecute=true});
         }catch(Exception ex){MessageBox.Show(ex.Message,"OMEGA SEARCH");}
@@ -193,6 +198,7 @@ partial class Finder:Window {
     bool gridMode;
     void Mode(bool grid){
         gridMode=grid;
+        ZoomPanel.Visibility=grid?Visibility.Visible:Visibility.Collapsed;
         Results.Visibility=grid?Visibility.Collapsed:Visibility.Visible;
         Tiles.Visibility=grid?Visibility.Visible:Visibility.Collapsed;
         foreach(var b in new[]{ListMode,GridMode}){
@@ -214,7 +220,7 @@ partial class Finder:Window {
         Tiles.ContextMenu=Results.ContextMenu;
         Tiles.SelectionChanged+=(_,_)=>{if(gridMode)Results.SelectedItem=Tiles.SelectedItem;};
         Tiles.PreviewMouseRightButtonDown+=(_,e)=>{
-            if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Tiles,obj) is ListBoxItem row)row.IsSelected=true;
+            if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Tiles,obj) is ListBoxItem row&&!row.IsSelected)row.IsSelected=true;
         };
         Tiles.MouseDoubleClick+=(_,e)=>{
             if(e.OriginalSource is DependencyObject obj&&ItemsControl.ContainerFromElement(Tiles,obj) is ListBoxItem)ActionFor(0);
