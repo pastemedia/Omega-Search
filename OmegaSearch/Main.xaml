@@ -1,0 +1,130 @@
+<Window xmlns:local="clr-namespace:OmegaSearch" xmlns:v="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel" UseLayoutRounding="True" x:Class="Finder" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OMEGA SEARCH" Width="1280" Height="820" MinWidth="1040" MinHeight="660" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14" Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}">
+<Window.Resources>
+ <SolidColorBrush x:Key="Ink" Color="#142B48"/>
+ <SolidColorBrush x:Key="Paper" Color="#F3F6FB"/>
+ <SolidColorBrush x:Key="Panel" Color="White"/>
+ <SolidColorBrush x:Key="Line" Color="#DAE3EF"/>
+ <SolidColorBrush x:Key="Accent" Color="#0071E3"/>
+ <Style TargetType="Button">
+  <Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="12,7"/><Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+   <Border x:Name="edge" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+   <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="edge" Property="BorderBrush" Value="#398AFF"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="edge" Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType="CheckBox"><Setter Property="Margin" Value="6,7,12,7"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+ <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="3"/></Style>
+ <Style TargetType="DataGridColumnHeader"><Setter Property="Padding" Value="9,9"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="{DynamicResource Paper}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+ <Style TargetType="DataGridCell"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Background="{TemplateBinding Background}" Padding="9,0"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter></Style>
+<Style x:Key="Choice" TargetType="CheckBox">
+ <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="0,1"/><Setter Property="Cursor" Value="Hand"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+ <Border Name="bg" CornerRadius="8" Background="Transparent" Padding="10,6">
+ <DockPanel><TextBlock Name="mark" FontFamily="Segoe MDL2 Assets" Text="{TemplateBinding Uid}" Foreground="#2689EF" Width="28" VerticalAlignment="Center"/>
+ <TextBlock Name="check" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" Visibility="Hidden" VerticalAlignment="Center"/>
+ <ContentPresenter VerticalAlignment="Center"/></DockPanel></Border>
+ <ControlTemplate.Triggers>
+ <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="{DynamicResource Line}"/></Trigger>
+ <Trigger Property="IsChecked" Value="True"><Setter TargetName="bg" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="White"/><Setter TargetName="mark" Property="Foreground" Value="White"/><Setter TargetName="check" Property="Visibility" Value="Visible"/></Trigger>
+ </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style x:Key="Caption" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Opacity" Value=".65"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="10,15,0,6"/></Style>
+</Window.Resources>
+<DockPanel>
+ <Border DockPanel.Dock="Left" Width="207" Padding="13,20,13,12" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource Line}">
+  <DockPanel>
+   <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="3,0,0,8"><Image Source="brand.png" Width="33" Height="33"/><TextBlock FontSize="15" FontWeight="Bold" Text="OMEGA SEARCH" Margin="9,0,0,0" VerticalAlignment="Center"/></StackPanel>
+   <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+    <Button Name="Saved" Content="Saved searches"/><Button Name="Theme" Content="Dark mode"/>
+   </StackPanel>
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+    <TextBlock Style="{StaticResource Caption}" Text="Library"/>
+    <StackPanel Name="Types"/>
+    <TextBlock Style="{StaticResource Caption}" Text="Locations"/>
+    <StackPanel Name="Places"/>
+    <Button Name="Folder" Margin="0,10,0,0" Content="Choose folder…"/>
+   </StackPanel></ScrollViewer>
+  </DockPanel>
+ </Border>
+ <DockPanel Background="{DynamicResource Panel}">
+  <Border DockPanel.Dock="Top" Padding="19,16,19,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+   <StackPanel>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Name="Save" Content="Save search" ToolTip="Save query and filters"/>
+     <Border CornerRadius="12" Padding="12,2,4,2" Background="{DynamicResource Paper}" Margin="0,0,10,0">
+      <DockPanel>
+       <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="18" Opacity=".65" VerticalAlignment="Center"/>
+       <Button DockPanel.Dock="Right" Name="Clear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12" ToolTip="Clear search" AutomationProperties.Name="Clear search"/>
+       <CheckBox DockPanel.Dock="Right" Name="Inside" Content="Document text"/>
+       <Grid><TextBlock Name="Hint" Margin="12,0" FontSize="17" VerticalAlignment="Center" Opacity=".55" Text="Search by filename…"/><TextBox Name="Query" AutomationProperties.Name="Search" FontSize="17" Background="Transparent" BorderThickness="0"/></Grid>
+      </DockPanel>
+     </Border>
+    </DockPanel>
+    <DockPanel Margin="0,12,0,0">
+     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+      <Button Name="Filters" Content="Filters"/><Button Name="Reset" Content="Reset filters"/>
+      <Button Name="ListMode" FontFamily="Segoe MDL2 Assets" Content="&#xEA37;" ToolTip="List (Ctrl+1)" AutomationProperties.Name="List"/>
+      <Button Name="GridMode" FontFamily="Segoe MDL2 Assets" Content="&#xE80A;" ToolTip="Thumbnails (Ctrl+2)" AutomationProperties.Name="Thumbnails"/>
+      <Button Name="Inspector" FontFamily="Segoe MDL2 Assets" Content="&#xE8A1;" ToolTip="Toggle preview (Space)" AutomationProperties.Name="Preview"/>
+     </StackPanel>
+     <TextBlock Name="Count" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Opening library…"/>
+    </DockPanel>
+    <WrapPanel Name="Advanced" Visibility="Collapsed" Margin="0,8,0,0">
+     <TextBlock Text="Extensions" VerticalAlignment="Center"/><TextBox Name="Ext" Width="123" ToolTip="jpg, png, pdf"/>
+     <TextBlock Text="Size (MB)" VerticalAlignment="Center" Margin="10,0,3,0"/><TextBox Name="MinSize" Width="58"/><TextBlock Text="to" VerticalAlignment="Center"/><TextBox Name="MaxSize" Width="58"/>
+     <TextBlock Text="Modified since" VerticalAlignment="Center" Margin="10,0,3,0"/><DatePicker Name="Since" Width="141" VerticalAlignment="Center" Foreground="Black" Background="White"/>
+    </WrapPanel>
+   </StackPanel>
+  </Border>
+  <DockPanel DockPanel.Dock="Bottom" Background="{DynamicResource Paper}">
+    <Button Name="Pause" DockPanel.Dock="Right" Content="Pause documents"/><Button Name="Rescan" DockPanel.Dock="Right" Content="Rescan"/>
+    <TextBlock Name="Progress" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="15,0" Opacity=".8"/>
+  </DockPanel>
+  <Border Name="Sidebar" DockPanel.Dock="Right" Width="234" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="14,20,14,12">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Bottom">
+     <Button Name="Open" Content="Open file" Background="{DynamicResource Accent}" Foreground="White"/>
+     <Button Name="Reveal" Content="Show in Explorer"/><Button Name="Copy" Content="Copy path"/>
+    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+     <Border Background="{DynamicResource Paper}" CornerRadius="13" Padding="16" Height="210" Margin="0,0,0,18">
+      <Grid><TextBlock Name="NoSelection" VerticalAlignment="Center" HorizontalAlignment="Center" Opacity=".6" Text="No selection"/>
+       <local:Artwork Pixels="460" DataContext="{Binding SelectedItem, ElementName=Results}" Stretch="Uniform"/></Grid>
+     </Border>
+     <TextBlock Name="TitleText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+     <TextBlock Name="Details" Margin="0,10" TextWrapping="Wrap" Opacity=".7"/>
+    </StackPanel></ScrollViewer>
+   </DockPanel>
+  </Border>
+  <Grid>
+   <DataGrid Name="Results" Background="{DynamicResource Panel}" RowBackground="{DynamicResource Panel}" AlternatingRowBackground="{DynamicResource Paper}" Foreground="{DynamicResource Ink}" BorderThickness="0" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="40" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+    <DataGrid.Columns>
+     <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="2*" MinWidth="154">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate><DockPanel ToolTip="{Binding Path}"><local:Artwork Width="22" Height="26" Margin="0,0,8,0"/><TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTextColumn Header="Type" Binding="{Binding Extension}" Width="62"/>
+     <DataGridTextColumn Header="Size" Binding="{Binding DisplaySize}" SortMemberPath="Size" Width="93"/>
+     <DataGridTextColumn Header="Modified" Binding="{Binding Modified,StringFormat={}{0:dd MMM yyyy}}" SortMemberPath="Ticks" Width="114"/>
+     <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" MinWidth="112"/>
+    </DataGrid.Columns>
+   </DataGrid>
+   <ListBox Name="Tiles" Visibility="Collapsed" BorderThickness="0" Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0.5">
+    <ListBox.ItemsPanel><ItemsPanelTemplate><v:VirtualizingWrapPanel ItemSize="150,164" Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+      <Border Name="tile" CornerRadius="12" Margin="4" Padding="6" Background="Transparent"><ContentPresenter/></Border>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource Paper}"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="tile" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
+     </ControlTemplate></Setter.Value></Setter>
+    </Style></ListBox.ItemContainerStyle>
+    <ListBox.ItemTemplate><DataTemplate><StackPanel Width="130" ToolTip="{Binding Path}">
+     <local:Artwork Pixels="208" Width="118" Height="88" Margin="0,4,0,8"/>
+     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Text="{Binding DisplaySize}" FontSize="12" Opacity=".75" TextAlignment="Center"/>
+    </StackPanel></DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+   <TextBlock Name="Empty" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" FontSize="17" Opacity=".65"/>
+  </Grid>
+ </DockPanel>
+</DockPanel>
+</Window>

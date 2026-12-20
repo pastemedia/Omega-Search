@@ -1,0 +1,62 @@
+OMEGA SEARCH  |  Windows 10 (2004+) and Windows 11 x64
+===================================================
+
+Install OmegaSearch-1.1-Setup.exe as administrator. Open OMEGA SEARCH from Start
+as your normal Windows user. If upgrading, exit the old tray app first.
+Select the optional startup component to run in the tray at sign-in.
+
+FIRST SEARCH
+The first scan can take time. Desktop and Downloads are scanned first,
+then mounted local and USB drive letters except C:. Other C: folders
+are excluded. The Desktop and Downloads filters refer to your Windows
+known folders, including local redirected folders. A redirected folder
+has its own filter even when located on another indexed drive.
+
+Type any part of a filename. Select one or more types or enter extensions
+like jpg,png,pdf. These are combined. All types clears categories and custom extensions.
+Use Reset filters to clear all filters including custom extensions.
+Size uses 1 MB = 1,048,576 bytes. Click a column header to sort.
+Choose folder narrows results within the existing index.
+Save search stores the last 30 filter sets. Double-click opens a file.
+Only open files from trusted sources. Right-click for Explorer or path.
+Image previews depend on installed codecs. PDFs preview the first page.
+
+DOCUMENT TEXT
+Check Document text to include indexed text matches alongside
+filename results. Enter words in order, with a partial final word allowed.
+Text indexing follows filename indexing. Pause documents pauses future
+extractions. Searchable formats include text PDFs, DOC/DOCX, XLS/XLSX,
+PPT/PPTX, TXT, RTF, CSV and Markdown. Legacy formats are best effort.
+Only the first 2 million extracted characters of files up to 64 MiB are
+indexed. No OCR. Protected, malformed or unsupported documents may be
+skipped. System files, links, offline cloud placeholders and inaccessible
+locations may be omitted. Download cloud files locally before rescanning.
+
+BACKGROUND OPERATION
+Close hides the window. Press Ctrl+Alt+F or double-click the tray icon
+to bring it back. Right-click the tray icon and select Exit to quit.
+The Windows service supplies NTFS directory IDs and journal positions.
+The signed-in app scans files, monitors changes and handles document text.
+Normal folder scanning is used if the NTFS service is unavailable.
+Use Rescan to reconcile changed files. During scans or USB replacement,
+cached results may be stale until the next refresh.
+
+PRIVACY AND REMOVAL
+The index includes readable document text in an unencrypted SQLite database
+in %LOCALAPPDATA%\OmegaSearch. Protect your Windows profile. No cloud search.
+Exit from the tray before uninstalling through Windows Settings > Apps.
+Uninstall leaves per-user caches and settings. To remove those, exit the
+app and delete %LOCALAPPDATA%\OmegaSearch in each affected user profile.
+For a fresh index only, exit and remove files.db, files.db-shm and
+files.db-wal from that folder, then reopen OMEGA SEARCH.
+
+VERSION 1.1  |  FIND AND PREVIEW
+Ctrl+F focuses search. Use Ctrl+1 for the list and Ctrl+2 for thumbnails.
+Choose multiple file types or locations in the sidebar. Filters reveals
+extensions, size and date. In the results, Space toggles the preview,
+Enter opens a file and Escape clears the query. You can also use the
+toolbar buttons. Double-click a tile to open it.
+Image and video thumbnails depend on Windows codecs. PDFs up to 64 MiB
+use the first page. Links, offline placeholders and unavailable previews
+show a file type icon. Thumbnails use a bounded memory cache. Windows
+may separately cache thumbnails. Exit via the tray before upgrading.
